@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
 import { ThemeProvider, ThemeScript } from "@/lib/theme/theme-provider";
 import { MotionProvider } from "@/components/providers/motion-provider";
+import { getServerSupabasePublicEnv } from "@/lib/supabase/env";
 import "./globals.css";
+
+export const dynamic = "force-dynamic";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -22,9 +25,18 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const supabaseEnv = getServerSupabasePublicEnv();
+  const runtimeEnvScript =
+    supabaseEnv.url && supabaseEnv.anonKey
+      ? `window.__SUPABASE_ENV__=${JSON.stringify(supabaseEnv).replace(/</g, "\\u003c")};`
+      : null;
+
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <head>
+        {runtimeEnvScript && (
+          <script dangerouslySetInnerHTML={{ __html: runtimeEnvScript }} />
+        )}
         <ThemeScript />
       </head>
       <body className={`${dmSans.variable} antialiased`}>

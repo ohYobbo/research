@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // 前后端一体：保持服务端构建模式（next build 产出 .next/），
-  // 以便后续在 app/api 写 API 路由。不要启用 output:'export'（静态导出会禁用 API 路由）。
+  // 前后端一体：使用 standalone 产出精简 Node 服务产物，适配 Docker / Cloud Run 部署。
+  // 不要启用 output:'export'（静态导出会禁用 API 路由）。
+  output: "standalone",
 
   // 关闭 Next 内置图片优化：standalone 部署机上的 /_next/image 优化端点（sharp/libvips）
   // 在该机器上不稳定，会 502，并连带把 server.js 拖崩（并发的静态 chunk 被截断、favicon 502）。
@@ -19,11 +20,11 @@ const nextConfig: NextConfig = {
   // 必须外部化：打包器无法内联 .node 二进制，standalone 由 outputFileTracing 拷带其运行时依赖。
   serverExternalPackages: ["fontkit", "@firecrawl/anydoc"],
 
-  // PDF 导出（@react-pdf/renderer）运行时用 fs 读取中文子集字体（src/lib/export/assets/fonts/*.ttf）。
-  // standalone 打包的 outputFileTracing 只追踪 import 依赖，追不到 fs 读的资源文件，需显式纳入，
-  // 否则线上 /api/export/pdf 会因读不到字体报错。
+  // 运行时通过 fs 读取的资源文件（PDF 中文子集字体 + /api/chat 动态扫描的 skills/），
+  // standalone 打包的 outputFileTracing 只追踪 import 依赖，需显式纳入。
   outputFileTracingIncludes: {
     "/api/export/pdf": ["./src/lib/export/assets/fonts/**"],
+    "/api/chat": ["./skills/**"],
   },
 };
 

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getServerSupabaseUrl } from "./env";
 
 /**
  * service-role Supabase 客户端：**绕过 RLS**，只用于写全局共享表（当前仅 `hot_snapshots`）。
@@ -31,7 +32,7 @@ let cached: SupabaseClient | null = null;
 export function isServiceRoleConfigured(): boolean {
   return (
     !!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() &&
-    !!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+    !!getServerSupabaseUrl()
   );
 }
 
@@ -45,7 +46,7 @@ export function getServiceRoleClient(): SupabaseClient | null {
     throw new Error("service-role 客户端只能在服务端使用");
   }
   if (cached) return cached;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const url = getServerSupabaseUrl();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key) return null;
   cached = createClient(url, key, {
