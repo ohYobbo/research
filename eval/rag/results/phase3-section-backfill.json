@@ -1,0 +1,883 @@
+{
+  "label": "phase3-section-backfill",
+  "generatedAt": "2026-08-17T09:06:00.202Z",
+  "config": {
+    "model": "BAAI/bge-m3",
+    "topK": 6,
+    "minSimilarity": 0.3
+  },
+  "metrics": {
+    "docRecall": 1,
+    "snippetRecall": 1,
+    "recallAt1": 0.9523809523809523,
+    "recallAt3": 0.9761904761904762,
+    "mrr": 0.9682539682539684
+  },
+  "byType": {
+    "direct": {
+      "total": 12,
+      "docRecall": 1,
+      "snippetRecall": 1,
+      "recallAt1": 0.9166666666666666,
+      "recallAt3": 1,
+      "mrr": 0.9583333333333334
+    },
+    "heading": {
+      "total": 14,
+      "docRecall": 1,
+      "snippetRecall": 1,
+      "recallAt1": 0.9285714285714286,
+      "recallAt3": 0.9285714285714286,
+      "mrr": 0.9404761904761906
+    },
+    "paraphrase": {
+      "total": 6,
+      "docRecall": 1,
+      "snippetRecall": 1,
+      "recallAt1": 1,
+      "recallAt3": 1,
+      "mrr": 1
+    },
+    "table": {
+      "total": 3,
+      "docRecall": 1,
+      "snippetRecall": 1,
+      "recallAt1": 1,
+      "recallAt3": 1,
+      "mrr": 1
+    },
+    "confusable": {
+      "total": 5,
+      "docRecall": 1,
+      "snippetRecall": 1,
+      "recallAt1": 1,
+      "recallAt3": 1,
+      "mrr": 1
+    },
+    "section": {
+      "total": 2,
+      "docRecall": 1,
+      "snippetRecall": 1,
+      "recallAt1": 1,
+      "recallAt3": 1,
+      "mrr": 1
+    }
+  },
+  "sectionExpanded": {
+    "metrics": {
+      "docRecall": 1,
+      "snippetRecall": 1,
+      "recallAt1": 0.9523809523809523,
+      "recallAt3": 0.9761904761904762,
+      "mrr": 0.9682539682539684
+    },
+    "byType": {
+      "direct": {
+        "total": 12,
+        "docRecall": 1,
+        "snippetRecall": 1,
+        "recallAt1": 0.9166666666666666,
+        "recallAt3": 1,
+        "mrr": 0.9583333333333334
+      },
+      "heading": {
+        "total": 14,
+        "docRecall": 1,
+        "snippetRecall": 1,
+        "recallAt1": 0.9285714285714286,
+        "recallAt3": 0.9285714285714286,
+        "mrr": 0.9404761904761906
+      },
+      "paraphrase": {
+        "total": 6,
+        "docRecall": 1,
+        "snippetRecall": 1,
+        "recallAt1": 1,
+        "recallAt3": 1,
+        "mrr": 1
+      },
+      "table": {
+        "total": 3,
+        "docRecall": 1,
+        "snippetRecall": 1,
+        "recallAt1": 1,
+        "recallAt3": 1,
+        "mrr": 1
+      },
+      "confusable": {
+        "total": 5,
+        "docRecall": 1,
+        "snippetRecall": 1,
+        "recallAt1": 1,
+        "recallAt3": 1,
+        "mrr": 1
+      },
+      "section": {
+        "total": 2,
+        "docRecall": 1,
+        "snippetRecall": 1,
+        "recallAt1": 1,
+        "recallAt3": 1,
+        "mrr": 1
+      }
+    }
+  },
+  "queries": [
+    {
+      "id": "A1",
+      "type": "direct",
+      "query": "2025 年新能源汽车渗透率是多少",
+      "expectedDoc": "新能源汽车市场分析",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "动力电池技术白皮书"
+      ]
+    },
+    {
+      "id": "A2",
+      "type": "direct",
+      "query": "9.9 元价格战对咖啡加盟商有什么影响",
+      "expectedDoc": "咖啡连锁行业观察",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "咖啡连锁行业观察",
+        "新式茶饮行业快报",
+        "新能源汽车市场分析",
+        "新式茶饮行业快报",
+        "新式茶饮行业快报",
+        "消费行业年度研究报告"
+      ]
+    },
+    {
+      "id": "A3",
+      "type": "direct",
+      "query": "出差住宿费标准是多少",
+      "expectedDoc": "员工差旅报销制度",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "员工差旅报销制度",
+        "航空常旅客里程规则",
+        "航空常旅客里程规则",
+        "员工差旅报销制度",
+        "员工差旅报销制度",
+        "员工差旅报销制度"
+      ]
+    },
+    {
+      "id": "A4",
+      "type": "direct",
+      "query": "磷酸铁锂电池和三元锂电池哪个更安全",
+      "expectedDoc": "动力电池技术白皮书",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "动力电池技术白皮书",
+        "动力电池技术白皮书",
+        "消费电子电池发展趋势",
+        "动力电池技术白皮书",
+        "动力电池技术白皮书",
+        "消费电子电池发展趋势"
+      ]
+    },
+    {
+      "id": "A5",
+      "type": "direct",
+      "query": "公司第三季度营业收入是多少",
+      "expectedDoc": "三季度财报摘要",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "三季度财报摘要",
+        "三季度财报摘要",
+        "三季度财报摘要",
+        "光伏产业链报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告"
+      ]
+    },
+    {
+      "id": "A6",
+      "type": "direct",
+      "query": "会员积分是怎么获得的",
+      "expectedDoc": "会员积分系统需求文档",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 2,
+      "reciprocalRank": 0.5,
+      "topDocs": [
+        "会员积分系统需求文档",
+        "会员积分系统需求文档",
+        "会员积分系统需求文档",
+        "会员积分系统需求文档",
+        "会员积分系统需求文档",
+        "航空常旅客里程规则"
+      ]
+    },
+    {
+      "id": "A7",
+      "type": "direct",
+      "query": "公司数据可以存到个人网盘吗",
+      "expectedDoc": "远程办公安全规范",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "远程办公安全规范",
+        "远程办公安全规范",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "远程办公安全规范",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "A8",
+      "type": "direct",
+      "query": "分布式光伏新增装机有多少",
+      "expectedDoc": "光伏产业链报告",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "光伏产业链报告",
+        "风电产业月度动态",
+        "光伏产业链报告",
+        "光伏产业链报告",
+        "新能源汽车市场分析",
+        "动力电池技术白皮书"
+      ]
+    },
+    {
+      "id": "B1",
+      "type": "heading",
+      "query": "固态电池什么时候能量产装车",
+      "expectedDoc": "动力电池技术白皮书",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "动力电池技术白皮书",
+        "消费电子电池发展趋势",
+        "动力电池技术白皮书",
+        "动力电池技术白皮书",
+        "消费电子电池发展趋势",
+        "光伏产业链报告"
+      ]
+    },
+    {
+      "id": "B2",
+      "type": "heading",
+      "query": "积分多久会过期",
+      "expectedDoc": "会员积分系统需求文档",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "会员积分系统需求文档",
+        "航空常旅客里程规则",
+        "会员积分系统需求文档",
+        "会员积分系统需求文档",
+        "会员积分系统需求文档",
+        "信息系统密码管理规定"
+      ]
+    },
+    {
+      "id": "B3",
+      "type": "heading",
+      "query": "开视频会议共享屏幕时要注意什么",
+      "expectedDoc": "远程办公安全规范",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "远程办公安全规范",
+        "协同办公平台产品手册",
+        "远程办公安全规范",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "远程办公安全规范"
+      ]
+    },
+    {
+      "id": "B4",
+      "type": "heading",
+      "query": "硅料价格今年跌了多少",
+      "expectedDoc": "光伏产业链报告",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "光伏产业链报告",
+        "光伏产业链报告",
+        "消费行业年度研究报告",
+        "风电产业月度动态",
+        "新式茶饮行业快报",
+        "新能源汽车市场分析"
+      ]
+    },
+    {
+      "id": "B5",
+      "type": "heading",
+      "query": "机票改签的费用谁来承担",
+      "expectedDoc": "员工差旅报销制度",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "员工差旅报销制度",
+        "航空常旅客里程规则",
+        "员工差旅报销制度",
+        "售后服务手册",
+        "员工差旅报销制度",
+        "员工差旅报销制度"
+      ]
+    },
+    {
+      "id": "B6",
+      "type": "heading",
+      "query": "新能源车出口销量有多少",
+      "expectedDoc": "新能源汽车市场分析",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "消费行业年度研究报告",
+        "新能源汽车市场分析",
+        "光伏产业链报告",
+        "风电产业月度动态"
+      ]
+    },
+    {
+      "id": "C1",
+      "type": "paraphrase",
+      "query": "打工人的续命水这门生意还好做吗",
+      "expectedDoc": "咖啡连锁行业观察",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "咖啡连锁行业观察",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "动力电池技术白皮书",
+        "动力电池技术白皮书"
+      ]
+    },
+    {
+      "id": "C2",
+      "type": "paraphrase",
+      "query": "出差报销的钱多久能到账",
+      "expectedDoc": "员工差旅报销制度",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "员工差旅报销制度",
+        "员工差旅报销制度",
+        "考勤与休假制度",
+        "员工差旅报销制度",
+        "售后服务手册",
+        "航空常旅客里程规则"
+      ]
+    },
+    {
+      "id": "C3",
+      "type": "paraphrase",
+      "query": "在家上班怎么连公司内网",
+      "expectedDoc": "远程办公安全规范",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "远程办公安全规范",
+        "远程办公安全规范",
+        "远程办公安全规范",
+        "协同办公平台产品手册",
+        "云数据平台运维手册",
+        "远程办公安全规范"
+      ]
+    },
+    {
+      "id": "C4",
+      "type": "paraphrase",
+      "query": "电动车冬天掉电严重有什么技术改善方向",
+      "expectedDoc": "动力电池技术白皮书",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "动力电池技术白皮书",
+        "动力电池技术白皮书",
+        "消费电子电池发展趋势",
+        "动力电池技术白皮书",
+        "动力电池技术白皮书",
+        "新能源汽车市场分析"
+      ]
+    },
+    {
+      "id": "D1",
+      "type": "table",
+      "query": "比亚迪的市占率是多少",
+      "expectedDoc": "新能源汽车市场分析",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "燃油车二手车市场简报",
+        "消费行业年度研究报告",
+        "燃油车二手车市场简报",
+        "消费行业年度研究报告"
+      ]
+    },
+    {
+      "id": "D2",
+      "type": "table",
+      "query": "三季度研发费用投入了多少",
+      "expectedDoc": "三季度财报摘要",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "三季度财报摘要",
+        "年度预算编制指引",
+        "三季度财报摘要",
+        "三季度财报摘要",
+        "光伏产业链报告",
+        "光伏产业链报告"
+      ]
+    },
+    {
+      "id": "D3",
+      "type": "confusable",
+      "query": "新能源汽车购置税优惠持续到什么时候",
+      "expectedDoc": "新能源汽车市场分析",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "新能源汽车市场分析",
+        "动力电池技术白皮书",
+        "新能源汽车市场分析",
+        "会员积分系统需求文档"
+      ]
+    },
+    {
+      "id": "D4",
+      "type": "confusable",
+      "query": "用自己的电脑办公有什么规定",
+      "expectedDoc": "远程办公安全规范",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "远程办公安全规范",
+        "远程办公安全规范",
+        "远程办公安全规范",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册"
+      ]
+    },
+    {
+      "id": "D5",
+      "type": "confusable",
+      "query": "毛利率有什么变化",
+      "expectedDoc": "三季度财报摘要",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "三季度财报摘要",
+        "三季度财报摘要",
+        "新能源汽车市场分析",
+        "消费行业年度研究报告",
+        "三季度财报摘要",
+        "消费行业年度研究报告"
+      ]
+    },
+    {
+      "id": "D6",
+      "type": "confusable",
+      "query": "会员等级是怎么划分的",
+      "expectedDoc": "会员积分系统需求文档",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "会员积分系统需求文档",
+        "航空常旅客里程规则",
+        "会员积分系统需求文档",
+        "协同办公平台产品手册",
+        "会员积分系统需求文档",
+        "协同办公平台产品手册"
+      ]
+    },
+    {
+      "id": "A9",
+      "type": "direct",
+      "query": "数据库主从延迟太大了会怎么样",
+      "expectedDoc": "云数据平台运维手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "A10",
+      "type": "direct",
+      "query": "宠物食品在宠物经济里占比多少",
+      "expectedDoc": "消费行业年度研究报告",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告"
+      ]
+    },
+    {
+      "id": "A11",
+      "type": "direct",
+      "query": "化妆品行业线上渠道占比是多少",
+      "expectedDoc": "消费行业年度研究报告",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "咖啡连锁行业观察",
+        "新式茶饮行业快报"
+      ]
+    },
+    {
+      "id": "A12",
+      "type": "direct",
+      "query": "一篇文档最多支持多少人同时编辑",
+      "expectedDoc": "协同办公平台产品手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册"
+      ]
+    },
+    {
+      "id": "B7",
+      "type": "heading",
+      "query": "消息队列的默认连接数上限是多少",
+      "expectedDoc": "云数据平台运维手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "B8",
+      "type": "heading",
+      "query": "日志检索集群磁盘使用率多少会告警",
+      "expectedDoc": "云数据平台运维手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 6,
+      "reciprocalRank": 0.16666666666666666,
+      "topDocs": [
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "B9",
+      "type": "heading",
+      "query": "流计算引擎的堆内存应该配置多少",
+      "expectedDoc": "云数据平台运维手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "B10",
+      "type": "heading",
+      "query": "运动服饰行业今年增长怎么样",
+      "expectedDoc": "消费行业年度研究报告",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告"
+      ]
+    },
+    {
+      "id": "B11",
+      "type": "heading",
+      "query": "潮玩行业的增长靠什么支撑",
+      "expectedDoc": "消费行业年度研究报告",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告"
+      ]
+    },
+    {
+      "id": "B12",
+      "type": "heading",
+      "query": "审批流一个流程最多能有多少个节点",
+      "expectedDoc": "协同办公平台产品手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "协同办公平台产品手册",
+        "云数据平台运维手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "云数据平台运维手册",
+        "年度预算编制指引"
+      ]
+    },
+    {
+      "id": "B13",
+      "type": "heading",
+      "query": "智能表格单表最多能存多少行",
+      "expectedDoc": "协同办公平台产品手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "协同办公平台产品手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "B14",
+      "type": "heading",
+      "query": "开放平台免费版每天能调用多少次接口",
+      "expectedDoc": "协同办公平台产品手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "协同办公平台产品手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "协同办公平台产品手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "C5",
+      "type": "paraphrase",
+      "query": "MQ 消息堆积了应该扩容还是重启",
+      "expectedDoc": "云数据平台运维手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "C6",
+      "type": "paraphrase",
+      "query": "开视频会最多能进多少人",
+      "expectedDoc": "协同办公平台产品手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "远程办公安全规范",
+        "协同办公平台产品手册"
+      ]
+    },
+    {
+      "id": "D7",
+      "type": "table",
+      "query": "家电行业的市场规模有多大",
+      "expectedDoc": "消费行业年度研究报告",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "消费行业年度研究报告",
+        "新能源汽车市场分析"
+      ]
+    },
+    {
+      "id": "D8",
+      "type": "confusable",
+      "query": "群聊的人数上限是多少",
+      "expectedDoc": "协同办公平台产品手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "协同办公平台产品手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册",
+        "云数据平台运维手册"
+      ]
+    },
+    {
+      "id": "S1",
+      "type": "section",
+      "query": "保修政策里整机能保修多久",
+      "expectedDoc": "售后服务手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "售后服务手册",
+        "售后服务手册",
+        "会员积分系统需求文档",
+        "考勤与休假制度",
+        "动力电池技术白皮书",
+        "新能源汽车市场分析"
+      ]
+    },
+    {
+      "id": "S2",
+      "type": "section",
+      "query": "保修政策中核心部件的保障期限是多长",
+      "expectedDoc": "售后服务手册",
+      "docHit": true,
+      "snippetHit": true,
+      "snippetRank": 1,
+      "reciprocalRank": 1,
+      "topDocs": [
+        "售后服务手册",
+        "售后服务手册",
+        "会员积分系统需求文档",
+        "动力电池技术白皮书",
+        "云数据平台运维手册",
+        "动力电池技术白皮书"
+      ]
+    }
+  ]
+}

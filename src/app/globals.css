@@ -1,0 +1,314 @@
+@import "tailwindcss";
+@source "../../node_modules/streamdown/dist/**/*.{js,mjs}";
+
+@theme {
+  --color-ink: #0a0a0a;
+  --color-canvas: #ffffff;
+  --color-surface: #f7f8fa;
+  --color-hairline: #e5e7eb;
+  --color-charcoal: #222222;
+  --color-steel: #5f5f5f;
+  --color-muted: #a8aab2;
+  /* 强调色 Supabase 品牌绿，拆两档（原单一 coral 明度居中可通吃文字+底色，绿做不到）：
+     brand 只当底色/装饰（亮绿白底上对比 ~2:1，做文字不达标），brand-text 供文字/图标/
+     小元素（白底 ~8:1、深色模式换亮绿）。全 hex 不用 oklch——旧版 iOS 微信 WebView
+     （Safari <16.2）不解析 oklch()。 */
+  --color-brand: #3ecf8e;
+  --color-brand-text: #006239;
+  --color-danger: #d45656;
+  /* 输入框占位符专用浅灰：独立于 --color-muted（下方 streamdown 兼容映射会把
+     muted 覆盖成近白 surface，共用会导致 placeholder 不可见）。 */
+  --color-placeholder: #a8aab2;
+  --font-sans: var(--font-dm-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  /* streamdown 使用 shadcn 风格 token 类（border-border / text-foreground 等），
+     这里映射到本项目色板，否则表格边框、链接色、代码块底色等会因变量缺失而不可见。 */
+  --color-border: var(--color-hairline);
+  --color-background: var(--color-surface);
+  --color-foreground: var(--color-charcoal);
+  --color-muted: var(--color-surface);
+  --color-muted-foreground: var(--color-steel);
+  --color-primary: var(--color-brand-text);
+  --color-primary-foreground: var(--color-canvas);
+  --color-sidebar: var(--color-surface);
+
+  /* 动效曲线 token（emil-skills STANDARDS.md 标准值，TS 侧对照表在 src/lib/motion.ts，
+     改其一必同步）：strong 系强于内置 ease-out/ease-in-out，drawer 为 iOS 抽屉曲线。 */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* streamdown 内部变量：流式光标颜色、表格背景 */
+:root {
+  --streamdown-caret: var(--color-brand-text);
+  --sdm-tbg: var(--color-surface);
+}
+
+/* 深色主题覆盖 */
+.dark {
+  --color-ink: #e5e7eb;
+  --color-canvas: #0f0f0f;
+  --color-surface: #1a1a1e;
+  --color-hairline: #2e2e33;
+  --color-charcoal: #d4d4d8;
+  --color-steel: #a1a1aa;
+  --color-muted: #52525b;
+  --color-brand: #006239;
+  --color-brand-text: #4ade80;
+  --color-danger: #ef6b6b;
+  --color-placeholder: #52525b;
+
+  --color-border: var(--color-hairline);
+  --color-background: var(--color-surface);
+  --color-foreground: var(--color-charcoal);
+  --color-muted: var(--color-surface);
+  --color-muted-foreground: var(--color-steel);
+  --color-primary: var(--color-brand-text);
+  --color-primary-foreground: var(--color-canvas);
+  --color-sidebar: var(--color-surface);
+
+  --streamdown-caret: var(--color-brand-text);
+  --sdm-tbg: var(--color-surface);
+
+  color-scheme: dark;
+}
+
+/* 品牌 logo：纯黑线描透明底，深色侧边栏上会"隐身"，故深色模式反相为白线描。
+   注意：本项目 dark 走 .dark 类（非 Tailwind dark: 媒体变体），所以在此显式用 .dark 选择器。 */
+.dark .brand-logo {
+  filter: invert(1);
+}
+
+/* 作用域浅色主题：用于需要强制浅色的子树（如 /login）。
+   原理：自定义属性按"最近祖先"解析——`.dark` 挂在 <html>，`.theme-light` 挂在子树根节点，
+   该子树就近取下面的浅色值，从而在全局深色下局部钉回浅色，不影响其他页面、不操作 DOM、无闪烁。
+   下面的值需与上方 @theme 的浅色默认值保持同步。 */
+.theme-light {
+  --color-ink: #0a0a0a;
+  --color-canvas: #ffffff;
+  --color-surface: #f7f8fa;
+  --color-hairline: #e5e7eb;
+  --color-charcoal: #222222;
+  --color-steel: #5f5f5f;
+  --color-muted: #a8aab2;
+  --color-brand: #3ecf8e;
+  --color-brand-text: #006239;
+  --color-danger: #d45656;
+  --color-placeholder: #a8aab2;
+
+  --color-border: var(--color-hairline);
+  --color-background: var(--color-surface);
+  --color-foreground: var(--color-charcoal);
+  --color-muted: var(--color-surface);
+  --color-muted-foreground: var(--color-steel);
+  --color-primary: var(--color-brand-text);
+  --color-primary-foreground: var(--color-canvas);
+  --color-sidebar: var(--color-surface);
+
+  --streamdown-caret: var(--color-brand-text);
+  --sdm-tbg: var(--color-surface);
+
+  color-scheme: light;
+}
+
+/* 键盘焦点环：仅 :focus-visible（鼠标点击无噪音），深浅主题随 --color-ink 反转。
+   放 base 层：utilities 层的 outline-none 仍可按需覆盖（聊天输入框即此路径）。 */
+@layer base {
+  :where(button, a, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* 内容区入场动效：CSS 关键帧驱动，静止态即可见（issue #5）。
+   背景：旧版 iOS(<16.4) 微信 WebView 首屏 chunk 含 lookbehind 正则（marked/oniguruma），
+   解析期 SyntaxError → hydration 夭折。此前问答正文用 Framer Motion 的
+   initial={opacity:0} 入场，SSR 出 opacity:0，靠客户端 JS 还原才可见——JS 一死正文永久隐藏。
+   改用 CSS 动画后：动效由浏览器 CSS 引擎播放、不依赖 JS，且基础态 opacity 默认为 1、
+   仅 from 关键帧短暂置 0；即便 JS 全死甚至 CSS 动画不被支持，正文都必然可见。 */
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes enter-up-lg {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes enter-down-lg {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.enter-up {
+  animation: enter-up 0.2s ease-out both;
+}
+/* -lg 两向：逐轮回看时按翻页方向滑入，用 back-out 缓动近似原弹簧回弹手感 */
+.enter-up-lg {
+  animation: enter-up-lg 0.34s cubic-bezier(0.34, 1.42, 0.64, 1) both;
+}
+.enter-down-lg {
+  animation: enter-down-lg 0.34s cubic-bezier(0.34, 1.42, 0.64, 1) both;
+}
+/* 骨架屏占位条（antd Skeleton active 的扫光观感）。
+   为什么不用 Tailwind 的 animate-pulse：整条一起明暗呼吸，一列多行时像整块在闪；
+   扫光是一道高光从左往右过，方向感本身就在说「正在填」，多行同时播也不刺眼。
+   两档灰用 CSS 变量给出，明暗主题各自覆盖（下方 .dark 块）——渐变写死 hex 会让
+   深色模式下的占位条变成一条亮带。 */
+@keyframes skeleton-sweep {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+.skeleton-bar {
+  --skeleton-base: #eceef1;
+  --skeleton-sheen: #f6f7f9;
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-base) 25%,
+    var(--skeleton-sheen) 37%,
+    var(--skeleton-base) 63%
+  );
+  /* 400% 是 antd 的取值：让高光带只占可视区一小段，扫过时才是「一道光」而非整条变亮 */
+  background-size: 400% 100%;
+  animation: skeleton-sweep 1.4s ease infinite;
+}
+.dark .skeleton-bar {
+  --skeleton-base: #26262b;
+  --skeleton-sheen: #34343b;
+}
+
+/* 按压反馈（emil-skills：可按元素 :active 缩至 0.97，160ms 强 ease-out）。
+   挂在独立按钮类元素上；列表行/菜单项不挂（点击即消失或已有整行高亮）。
+   用独立 scale 属性而非 transform：与元素既有 translate/transform 叠加不冲突；
+   旧浏览器不识别 scale 属性时仅无按压反馈，功能无损（渐进增强）。
+   注意：transition 是整块声明按 cascade 取胜——本规则非分层、必压掉 Tailwind
+   transition-colors/opacity 等 utility，故这里必须把颜色/透明度过渡一并声明成超集
+   （颜色档时长曲线对齐 Tailwind 默认 150ms cubic-bezier(0.4,0,0.2,1)）。 */
+.pressable {
+  transition:
+    scale 160ms var(--ease-out-strong),
+    color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.pressable:active {
+  scale: 0.97;
+}
+
+/* 思考面板「进行中」流光描边（参考 Gemini 思考态）：两段品牌绿高光沿边框对称环绕，
+   面板折叠后页面仍有持续动效，不像整页停住。
+   实现：mask-composite 掏空中心、只留 1.5px 边框环（不压内容、不吃点击——配合元素本身
+   pointer-events:none），环上铺 conic-gradient，@property 注册的 --tg-angle 参与 CSS
+   动画插值驱动整圈旋转。不用「旋转超大正方形盖满面板」的老技巧：展开态思考面板高度
+   无上限，正方形得开到 vmax 级图层，GPU 内存代价过大。
+   降级：旧 iOS WebView（Safari <16.4）不认 @property → 角度不插值，退化为静态绿弧，
+   功能无损（进行中信号仍有呼吸圆点 + 标签扫光兜着）。 */
+@property --tg-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.thinking-glow {
+  --glow-color: var(--color-brand);
+  position: absolute;
+  inset: -1px; /* 盖住容器的 1px 边框 */
+  padding: 1.5px; /* 即流光环的粗细 */
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--tg-angle),
+    transparent 0deg,
+    var(--glow-color) 55deg,
+    transparent 110deg,
+    transparent 180deg,
+    var(--glow-color) 235deg,
+    transparent 290deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: thinking-glow-spin 3s linear infinite;
+}
+.dark .thinking-glow {
+  /* 深色模式 brand 是深绿底色档，当不了高光，换亮绿文字档 */
+  --glow-color: var(--color-brand-text);
+}
+@keyframes thinking-glow-spin {
+  to {
+    --tg-angle: 360deg;
+  }
+}
+
+/* 触控目标扩到 44px（WCAG 阈值）：伪元素扩命中区、视觉零变化，仅触摸设备生效。
+   注意：本类不设 position——挂类元素必须已定位（未定位的按钮同时加 Tailwind relative，
+   absolute 定位的按钮如滚到底钮直接挂即可）；挂类前须确认周边 44px 内无其他可点目标。 */
+@media (pointer: coarse) {
+  .hit-44::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* 降级动效偏好：直接不放动画，内容静止态即可见（替代原 useReducedMotion，且无需 JS） */
+@media (prefers-reduced-motion: reduce) {
+  .enter-up,
+  .enter-up-lg,
+  .enter-down-lg {
+    animation: none;
+  }
+  /* 按压反馈属位移类动效，减弱动效下去掉；颜色/透明度过渡保留（助理解、非前庭刺激） */
+  .pressable:active {
+    scale: none;
+  }
+  /* 流光描边纯装饰：整个隐藏——冻住的静态绿弧只会显得莫名其妙 */
+  .thinking-glow {
+    display: none;
+  }
+  /* 扫光停掉，但占位条本身必须留着——它是版式占位，不是装饰；
+     停在纯底色而不是停在某一帧渐变上，否则会冻出一道莫名其妙的亮带 */
+  .skeleton-bar {
+    background: var(--skeleton-base);
+    animation: none;
+  }
+}

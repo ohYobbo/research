@@ -1,0 +1,41 @@
+/*
+ * 扫光文字（ShinyText）—— 为浅色背景重调版。
+ * react-bits 原版是「浅灰基字 + 白色高光」，专为深色底设计，搬到浅色气泡上
+ * 高光发白会糊进底色、基字也发飘。这里改成「ink 加粗基字 + 一道更亮的金属
+ * 高光带横扫」：用 background-clip:text 把渐变裁进字形，基色为 ink 保证可读，
+ * 仅中间一道 sheen 带较亮，扫过时字不会消失在浅底里。
+ */
+/* 基字色 / 高光带色可由 --shiny-base / --shiny-sheen 覆盖（组件 props 注入），
+   默认 ink 基字 + 浅金属灰高光，适配提问气泡；思考标签传入 steel 等更轻的色调。 */
+.shiny-text {
+  background-image: linear-gradient(
+    120deg,
+    var(--shiny-base, var(--color-ink)) 42%,
+    var(--shiny-sheen, #aab1bd) 50%,
+    var(--shiny-base, var(--color-ink)) 58%
+  );
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: shiny-text-shine 4s linear infinite;
+}
+
+/* 关闭扫光：回落为纯基色静态可读文字 */
+.shiny-text--off {
+  background: none;
+  -webkit-text-fill-color: var(--shiny-base, var(--color-ink));
+  color: var(--shiny-base, var(--color-ink));
+  animation: none;
+}
+
+@keyframes shiny-text-shine {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
