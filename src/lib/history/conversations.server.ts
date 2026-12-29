@@ -1,8 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
 import { asChatMessages } from "@/lib/ai/messages";
+import { getAdminDb, getServerUser } from "@/lib/firebase/admin";
 import type { Conversation } from "./types";
 
-const TABLE = "conversations";
+const COLLECTION = "conversations";
 
 export interface ConversationView {
   conversation: Conversation;
@@ -12,39 +12,35 @@ export interface ConversationView {
 
 /**
  * 服务端按 id 载入会话（用于 /c/[id] 的 SSR）。
- * 会话 RLS 为 owner-only：非 owner（或不存在）读不到 → 返回 null；故能读到即为自己的会话。
- * 分享走独立的「单轮快照」表（见 shares.server.ts），不再经此处的会话行。
- *
- * 错误语义与客户端 getConversation 对齐：查询报错（DB 瞬时故障）→ 抛错走错误边界；
- * 查不到 → null。此前报错也归并为 null，登录用户会因一次 DB 抖动被误弹到登录页。
+ * 仅 owner 可读：非 owner（或不存在）返回 null；DB 瞬时故障抛错走错误边界。
  */
 export async function getConversationForViewer(
   id: string,
 ): Promise<ConversationView | null> {
-  const supabase = await createClient();
-  const [{ data: userData }, { data, error }] = await Promise.all([
-    supabase.auth.getUser(),
-    supabase
-      .from(TABLE)
-      .select("id, title, messages, created_at, updated_at, user_id")
-      .eq("id", id)
-      .maybeSingle(),
-  ]);
-  if (error) {
+  const user = await getServerUser();
+  if (!user) return null;
+
+  let snap;
+  try {
+    snap = await getAdminDb().collection(COLLECTION).doc(id).get();
+  } catch (error) {
     console.error("载入会话失败", error);
     throw new Error("载入会话失败，请稍后重试");
   }
-  if (!data) return null;
-  const viewerId = userData?.user?.id ?? null;
+
+  if (!snap.exists) return null;
+  const data = snap.data()!;
+  if (data.userId !== user.id) return null;
+
   const conversation: Conversation = {
-    id: data.id as string,
-    title: data.title as string,
+    id: snap.id,
+    title: typeof data.title === "string" ? data.title : "",
     messages: asChatMessages(data.messages),
-    createdAt: data.created_at as string,
-    updatedAt: data.updated_at as string,
+    createdAt: typeof data.createdAt === "string" ? data.createdAt : "",
+    updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "",
   };
   return {
     conversation,
-    isOwner: viewerId != null && data.user_id === viewerId,
+    isOwner: true,
   };
 }

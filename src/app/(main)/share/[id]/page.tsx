@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ChatView } from "@/components/layout/chat-view";
-import { createClient } from "@/lib/supabase/server";
+import { getServerUser } from "@/lib/firebase/admin";
 import { getSharedTurn } from "@/lib/history/shares.server";
 import {
   SHARE_META_TITLE,
@@ -66,17 +66,16 @@ export default async function SharePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createClient();
-  const [snapshot, { data: userData }] = await Promise.all([
+  const [snapshot, user] = await Promise.all([
     getSharedTurn(id),
-    supabase.auth.getUser(),
+    getServerUser(),
   ]);
   if (!snapshot) notFound();
   return (
     <ChatView
       initialSeed={{ id: snapshot.id, messages: snapshot.messages }}
       fork
-      anon={!userData.user}
+      anon={!user}
     />
   );
 }

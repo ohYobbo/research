@@ -3,19 +3,22 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LoginForm } from "./login-form";
 
-const signInWithPassword = vi.fn();
+const signInWithEmail = vi.fn();
+const signInWithGoogle = vi.fn();
 const replace = vi.fn();
 const refresh = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, refresh, push: vi.fn() }),
 }));
-vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: { signInWithPassword } }),
+vi.mock("@/lib/firebase/client", () => ({
+  signInWithEmail: (...args: unknown[]) => signInWithEmail(...args),
+  signInWithGoogle: (...args: unknown[]) => signInWithGoogle(...args),
 }));
 
 beforeEach(() => {
-  signInWithPassword.mockReset();
+  signInWithEmail.mockReset();
+  signInWithGoogle.mockReset();
   replace.mockReset();
   refresh.mockReset();
 });
@@ -27,26 +30,34 @@ async function fillAndSubmit() {
 }
 
 describe("LoginForm", () => {
-  it("邮箱未验证：显示准确提示并恢复可点击", async () => {
-    signInWithPassword.mockResolvedValue({
-      error: { code: "email_not_confirmed", message: "Email not confirmed" },
+  it("凭证错误：显示中文错误提示并恢复可点击", async () => {
+    signInWithEmail.mockRejectedValue({
+      code: "auth/invalid-credential",
+      message: "Firebase: Error (auth/invalid-credential).",
     });
     render(<LoginForm />);
     await fillAndSubmit();
     await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toContain("邮箱未验证"),
+      expect(screen.getByRole("alert").textContent).toBe("邮箱或密码错误"),
     );
-    expect(screen.getByRole("button")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "登录" })).toBeEnabled();
   });
 
-  it("登录成功：跳转首页且保持登录中状态（不留空窗）", async () => {
-    signInWithPassword.mockResolvedValue({ error: null });
+  it("登录成功：跳转首页且保持登录中状态", async () => {
+    signInWithEmail.mockResolvedValue({ user: { uid: "u1" } });
     render(<LoginForm />);
     await fillAndSubmit();
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(refresh).toHaveBeenCalled();
-    // 成功后按钮维持"登录中"，不回到可点击态，避免导航空窗
-    expect(screen.getByRole("button")).toBeDisabled();
-    expect(screen.getByRole("button").textContent).toContain("登录中");
+    const submitBtn = screen.getByRole("button", { name: /登录中/ });
+    expect(submitBtn).toBeDisabled();
+  });
+
+  it("支持 Google 一键登录", async () => {
+    signInWithGoogle.mockResolvedValue({ user: { uid: "u2" } });
+    render(<LoginForm />);
+    await userEvent.click(screen.getByRole("button", { name: /Google/ }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(signInWithGoogle).toHaveBeenCalledTimes(1);
   });
 });

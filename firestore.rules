@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// All application mutations and RAG/storage orchestration run exclusively on the
+// Next.js server via Firebase Admin SDK (which bypasses client Security Rules).
+// Client SDK writes are denied across every collection so server-enforced invariants
+// (quotas, GCS path ownership, cascading chunk cleanup, optimistic-lock merge,
+// UUID IDs, and prompt-injection-resistant hot_snapshots) cannot be bypassed.
+//
+// - Collection conversations (ID: UUID) -> userId (string, owner), title, messages, createdAt, updatedAt
+// - Collection shared_turns (ID: UUID) -> userId (string, owner), title, messages, createdAt
+// - Collection documents (ID: UUID) -> userId (string, owner), title, sourceType, storagePath, status, chunkCount, byteSize, error, conversationId, isGlobal, createdAt
+// - Collection document_chunks (ID: UUID) -> userId (string, owner), documentId, documentTitle, isGlobal, seq, content, embedding, tokenCount, metadata, contentHash, createdAt
+// - Collection hot_snapshots (ID: {platform}_{YYYY-MM-DD}) -> global non-PII trending snapshots (platform, capturedDate, source, items, titles, itemCount, fetchedAt)
+//
+// Access Matrix:
+// - conversations: get/list: owner (resource.data.userId == request.auth.uid); create/update/delete: denied (server Admin SDK only)
+// - shared_turns: get/list: owner (public /share/[id] SSR uses server Admin SDK); create/update/delete: denied (server Admin SDK only)
+// - documents: get/list: owner; create/update/delete: denied (server Admin SDK only)
+// - document_chunks: get/list: owner; create/update/delete: denied (server Admin SDK only)
+// - hot_snapshots: get/list: authenticated users (global non-PII trending news); create/update/delete: denied (server Admin SDK only)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && userId is string && request.auth.uid == userId;
+    }
+
+    match /conversations/{conversationId} {
+      allow get, list: if isOwner(resource.data.userId);
+      allow create, update, delete: if false;
+    }
+
+    match /shared_turns/{shareId} {
+      allow get, list: if isOwner(resource.data.userId);
+      allow create, update, delete: if false;
+    }
+
+    match /documents/{documentId} {
+      allow get, list: if isOwner(resource.data.userId);
+      allow create, update, delete: if false;
+    }
+
+    match /document_chunks/{chunkId} {
+      allow get, list: if isOwner(resource.data.userId);
+      allow create, update, delete: if false;
+    }
+
+    match /hot_snapshots/{snapshotId} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

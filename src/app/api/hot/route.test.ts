@@ -7,12 +7,12 @@ const mocks = vi.hoisted(() => ({
   after: vi.fn(),
 }));
 vi.mock("@/lib/hot/query", () => ({ queryHotTopics: mocks.query }));
+vi.mock("@/lib/hot/snapshots", () => ({
+  createFirestoreHotReader: () => ({ rpc: mocks.rpc }),
+}));
 vi.mock("next/server", () => ({ after: mocks.after }));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
-    auth: { getUser: mocks.getUser },
-    rpc: mocks.rpc,
-  }),
+vi.mock("@/lib/firebase/admin", () => ({
+  getServerUser: mocks.getUser,
 }));
 
 import { GET } from "./route";
@@ -33,13 +33,11 @@ describe("GET /api/hot", () => {
     mocks.query.mockReset().mockResolvedValue(RESULT);
     mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
     mocks.after.mockReset();
-    mocks.getUser
-      .mockReset()
-      .mockResolvedValue({ data: { user: { id: "u1" } } });
+    mocks.getUser.mockReset().mockResolvedValue({ id: "u1", email: "a@b.com" });
   });
 
   it("未登录返回 401，不查库", async () => {
-    mocks.getUser.mockResolvedValue({ data: { user: null } });
+    mocks.getUser.mockResolvedValue(null);
     const res = await GET(get());
     expect(res.status).toBe(401);
     expect(mocks.query).not.toHaveBeenCalled();
@@ -52,14 +50,14 @@ describe("GET /api/hot", () => {
     expect(await res.json()).toEqual(RESULT);
   });
 
-  it("读路径走 anon+RLS 的 rpc 适配器，不用 service-role", async () => {
+  it("读路径使用 Firestore HotReader 并允许首次同步抓", async () => {
     await GET(get());
     const opts = mocks.query.mock.calls[0][1] as {
       reader: { rpc: (fn: string) => Promise<unknown> };
       allowSyncFetch?: boolean;
     };
     await opts.reader.rpc("hot_snapshots_latest");
-    expect(mocks.rpc).toHaveBeenCalledWith("hot_snapshots_latest", undefined);
+    expect(mocks.rpc).toHaveBeenCalledWith("hot_snapshots_latest");
     expect(opts.allowSyncFetch).toBe(true);
   });
 

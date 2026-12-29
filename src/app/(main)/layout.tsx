@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { createClient } from "@/lib/supabase/server";
+import { getServerUser } from "@/lib/firebase/admin";
 import { MainShell } from "@/components/layout/main-shell";
 
 /**
@@ -13,10 +13,7 @@ export default async function MainLayout({
   children: React.ReactNode;
 }) {
   const collapsed = (await cookies()).get("sidebar-collapsed")?.value === "1";
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   return (
     <MainShell initialCollapsed={collapsed} authed={!!user}>
       {children}

@@ -1,124 +1,162 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Firestore } from "firebase-admin/firestore";
+
+const deleteObjectsMock = vi.fn(async (_paths: readonly string[]) => {});
+const deleteDocumentChunksMock = vi.fn(async (..._args: unknown[]) => {});
+
+vi.mock("@/lib/storage/gcs", () => ({
+  deleteObjects: (paths: readonly string[]) => deleteObjectsMock(paths),
+}));
+vi.mock("./store", () => ({
+  deleteDocumentChunks: (...args: unknown[]) => deleteDocumentChunksMock(...args),
+}));
+
 import { sweepOrphanAttachments } from "./orphans";
 
 interface Doc {
   id: string;
-  storage_path: string | null;
-  conversation_id: string;
+  storagePath: string | null;
+  conversationId: string;
 }
 
 interface Opts {
   docs?: Doc[];
-  docsErr?: { message: string } | null;
+  docsErr?: Error;
   aliveConvIds?: string[];
-  convErr?: { message: string } | null;
-  delErr?: { message: string } | null;
+  convErr?: Error;
+  delErr?: Error;
 }
 
-function makeSupabase(opts: Opts = {}) {
-  const {
-    docs = [],
-    docsErr = null,
-    aliveConvIds = [],
-    convErr = null,
-    delErr = null,
-  } = opts;
-  // documents.select().not().lt() → 候选；conversations.select().in() → 存活会话
-  const lt = vi.fn().mockResolvedValue({ data: docs, error: docsErr });
-  const docsNot = vi.fn(() => ({ lt }));
-  const delIn = vi.fn().mockResolvedValue({ error: delErr });
-  const documentsTable = {
-    select: vi.fn(() => ({ not: docsNot })),
-    delete: vi.fn(() => ({ in: delIn })),
-  };
-  const convIn = vi.fn().mockResolvedValue({
-    data: aliveConvIds.map((id) => ({ id })),
-    error: convErr,
+function makeFirestore(opts: Opts = {}) {
+  const { docs = [], docsErr, aliveConvIds = [], convErr, delErr } = opts;
+  const whereCalls: Array<[string, string, unknown]> = [];
+  const batchDelete = vi.fn();
+  const batchCommit = vi.fn(async () => {
+    if (delErr) throw delErr;
   });
-  const conversationsTable = { select: vi.fn(() => ({ in: convIn })) };
-  const remove = vi.fn().mockResolvedValue({ error: null });
-  const supa = {
-    from: vi.fn((t: string) =>
-      t === "documents" ? documentsTable : conversationsTable,
-    ),
-    storage: { from: vi.fn(() => ({ remove })) },
-  };
-  return {
-    supa: supa as unknown as SupabaseClient,
-    lt,
-    delIn,
-    convIn,
-    remove,
-    documentsTable,
-    conversationsTable,
-  };
+
+  const getAll = vi.fn(async (...refs: Array<{ id: string }>) => {
+    if (convErr) throw convErr;
+    const aliveSet = new Set(aliveConvIds);
+    return refs.map((r) => ({
+      id: r.id,
+      exists: aliveSet.has(r.id),
+      data: () => (aliveSet.has(r.id) ? { userId: "u1" } : undefined),
+    }));
+  });
+
+  const collection = vi.fn((name: string) => {
+    if (name === "conversations") {
+      return { doc: (id: string) => ({ id }) };
+    }
+    const query = {
+      where: (f: string, op: string, v: unknown) => {
+        whereCalls.push([f, op, v]);
+        return query;
+      },
+      get: async () => {
+        if (docsErr) throw docsErr;
+        return {
+          empty: docs.length === 0,
+          docs: docs.map((d) => ({
+            id: d.id,
+            ref: { id: d.id },
+            data: () => ({
+              storagePath: d.storagePath,
+              conversationId: d.conversationId,
+            }),
+          })),
+        };
+      },
+    };
+    return query;
+  });
+
+  const db = {
+    collection,
+    getAll,
+    batch: () => ({ delete: batchDelete, commit: batchCommit }),
+  } as unknown as Firestore;
+
+  return { db, whereCalls, getAll, batchDelete, batchCommit };
 }
 
 const CONV_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CONV_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 describe("sweepOrphanAttachments", () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    deleteObjectsMock.mockClear();
+    deleteDocumentChunksMock.mockClear();
+  });
 
-  it("无候选（近 24h 内或没有会话附件）→ 0，不查会话不删数据", async () => {
-    const { supa, delIn, conversationsTable } = makeSupabase({ docs: [] });
-    expect(await sweepOrphanAttachments(supa)).toBe(0);
-    expect(conversationsTable.select).not.toHaveBeenCalled();
-    expect(delIn).not.toHaveBeenCalled();
+  it("无候选 → 0，不查会话不删数据", async () => {
+    const { db, getAll, batchCommit } = makeFirestore({ docs: [] });
+    expect(await sweepOrphanAttachments(db, "u1")).toBe(0);
+    expect(getAll).not.toHaveBeenCalled();
+    expect(batchCommit).not.toHaveBeenCalled();
   });
 
   it("候选的会话都还在 → 0，不删", async () => {
-    const { supa, delIn } = makeSupabase({
-      docs: [{ id: "d1", storage_path: "u1/d1.txt", conversation_id: CONV_A }],
+    const { db, batchCommit } = makeFirestore({
+      docs: [{ id: "d1", storagePath: "u1/d1.txt", conversationId: CONV_A }],
       aliveConvIds: [CONV_A],
     });
-    expect(await sweepOrphanAttachments(supa)).toBe(0);
-    expect(delIn).not.toHaveBeenCalled();
+    expect(await sweepOrphanAttachments(db, "u1")).toBe(0);
+    expect(batchCommit).not.toHaveBeenCalled();
   });
 
-  it("清理孤儿：删行 + best-effort 删原文件，返回清理数；存活会话的附件不动", async () => {
-    const { supa, delIn, remove } = makeSupabase({
+  it("清理孤儿：删 chunks + 删文档 + 删自己前缀的 GCS 文件；存活会话不动", async () => {
+    const { db, batchDelete } = makeFirestore({
       docs: [
-        { id: "d1", storage_path: "u1/d1.txt", conversation_id: CONV_A },
-        { id: "d2", storage_path: null, conversation_id: CONV_A },
-        { id: "d3", storage_path: "u1/d3.md", conversation_id: CONV_B },
+        { id: "d1", storagePath: "u1/d1.txt", conversationId: CONV_A },
+        { id: "d2", storagePath: null, conversationId: CONV_A },
+        { id: "d3", storagePath: "u1/d3.md", conversationId: CONV_B },
       ],
       aliveConvIds: [CONV_B],
     });
-    expect(await sweepOrphanAttachments(supa)).toBe(2);
-    expect(delIn).toHaveBeenCalledWith("id", ["d1", "d2"]);
-    // 只清有路径的；d3 属存活会话不动
-    expect(remove).toHaveBeenCalledWith(["u1/d1.txt"]);
+    expect(await sweepOrphanAttachments(db, "u1")).toBe(2);
+    expect(deleteDocumentChunksMock).toHaveBeenCalledWith(db, "u1", ["d1", "d2"]);
+    expect(batchDelete).toHaveBeenCalledTimes(2);
+    expect(deleteObjectsMock).toHaveBeenCalledWith([
+      "u1/d1.txt",
+      "u1/d1.extract.md",
+      "u1/d2.extract.md",
+    ]);
   });
 
-  it("候选查询按「conversation_id 非空 + 超过保护期」过滤（lt created_at）", async () => {
-    const { supa, lt, documentsTable } = makeSupabase({ docs: [] });
-    await sweepOrphanAttachments(supa);
-    expect(documentsTable.select).toHaveBeenCalledWith(
-      "id, storage_path, conversation_id",
-    );
-    expect(lt).toHaveBeenCalledWith("created_at", expect.any(String));
+  it("候选查询按 userId + isGlobal=false + 超过保护期过滤", async () => {
+    const { db, whereCalls } = makeFirestore({ docs: [] });
+    await sweepOrphanAttachments(db, "u1");
+    expect(whereCalls).toEqual([
+      ["userId", "==", "u1"],
+      ["isGlobal", "==", false],
+      ["createdAt", "<", expect.any(String)],
+    ]);
   });
 
   it("删行失败 → 0，不动存储（best-effort 不抛）", async () => {
-    const { supa, remove } = makeSupabase({
-      docs: [{ id: "d1", storage_path: "u1/d1.txt", conversation_id: CONV_A }],
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db } = makeFirestore({
+      docs: [{ id: "d1", storagePath: "u1/d1.txt", conversationId: CONV_A }],
       aliveConvIds: [],
-      delErr: { message: "db down" },
+      delErr: new Error("db down"),
     });
-    expect(await sweepOrphanAttachments(supa)).toBe(0);
-    expect(remove).not.toHaveBeenCalled();
+    expect(await sweepOrphanAttachments(db, "u1")).toBe(0);
+    expect(deleteObjectsMock).not.toHaveBeenCalled();
+    errSpy.mockRestore();
   });
 
   it("候选/会话查询报错 → 0（降级不打断调用方）", async () => {
-    const a = makeSupabase({ docsErr: { message: "boom" } });
-    expect(await sweepOrphanAttachments(a.supa)).toBe(0);
-    const b = makeSupabase({
-      docs: [{ id: "d1", storage_path: null, conversation_id: CONV_A }],
-      convErr: { message: "boom" },
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const a = makeFirestore({ docsErr: new Error("boom") });
+    expect(await sweepOrphanAttachments(a.db, "u1")).toBe(0);
+    const b = makeFirestore({
+      docs: [{ id: "d1", storagePath: null, conversationId: CONV_A }],
+      convErr: new Error("boom"),
     });
-    expect(await sweepOrphanAttachments(b.supa)).toBe(0);
-    expect(b.delIn).not.toHaveBeenCalled();
+    expect(await sweepOrphanAttachments(b.db, "u1")).toBe(0);
+    expect(b.batchCommit).not.toHaveBeenCalled();
+    errSpy.mockRestore();
   });
 });

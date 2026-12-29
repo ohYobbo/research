@@ -1,13 +1,14 @@
 // @vitest-environment node
-// 依赖 lib/supabase/admin（浏览器里调用要抛），必须在无 window 的环境下测。
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),
-  admin: vi.fn(),
+  rpc: vi.fn(),
 }));
-vi.mock("@/lib/hot/snapshots", () => ({ loadHotSnapshots: mocks.load }));
-vi.mock("@/lib/supabase/admin", () => ({ getServiceRoleClient: mocks.admin }));
+vi.mock("@/lib/hot/snapshots", () => ({
+  loadHotSnapshots: mocks.load,
+  createFirestoreHotReader: () => ({ rpc: mocks.rpc }),
+}));
 
 import { POST } from "./route";
 
@@ -23,9 +24,7 @@ function post(auth?: string) {
 describe("POST /api/hot/refresh", () => {
   beforeEach(() => {
     process.env.HOT_REFRESH_TOKEN = TOKEN;
-    mocks.admin.mockReset().mockReturnValue({
-      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
-    });
+    mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
     mocks.load.mockReset().mockResolvedValue({
       today: "2026-07-27",
       snapshots: [
@@ -55,8 +54,8 @@ describe("POST /api/hot/refresh", () => {
       undefined,
       "Bearer ",
       "Bearer wrong",
-      TOKEN, // 少了 Bearer 前缀
-      `Bearer ${TOKEN}x`, // 长度不同
+      TOKEN,
+      `Bearer ${TOKEN}x`,
     ]) {
       const res = await POST(post(auth));
       expect(res.status).toBe(401);
@@ -64,15 +63,7 @@ describe("POST /api/hot/refresh", () => {
     expect(mocks.load).not.toHaveBeenCalled();
   });
 
-  it("token 正确但没配 service-role 时 503，如实说明写不了库", async () => {
-    mocks.admin.mockReturnValue(null);
-    const res = await POST(post(`Bearer ${TOKEN}`));
-    expect(res.status).toBe(503);
-    expect((await res.json()).error).toContain("SUPABASE_SERVICE_ROLE_KEY");
-    expect(mocks.load).not.toHaveBeenCalled();
-  });
-
-  it("授权通过则抓取并把后台那半段也等完（定时任务没人等）", async () => {
+  it("授权通过则抓取并把后台那半段也等完", async () => {
     let backgroundDone = false;
     mocks.load.mockResolvedValue({
       today: "2026-07-27",
@@ -103,16 +94,12 @@ describe("POST /api/hot/refresh", () => {
     });
   });
 
-  it("读库走 service-role（定时任务没有用户会话，anon 读不到任何行）", async () => {
-    const rpc = vi.fn().mockResolvedValue({ data: [], error: null });
-    mocks.admin.mockReturnValue({ rpc });
-
+  it("读库走 Firestore HotReader", async () => {
     await POST(post(`Bearer ${TOKEN}`));
-
     const reader = (mocks.load.mock.calls[0][0] as {
       reader: { rpc: (fn: string) => Promise<unknown> };
     }).reader;
     await reader.rpc("hot_snapshots_latest");
-    expect(rpc).toHaveBeenCalledWith("hot_snapshots_latest", undefined);
+    expect(mocks.rpc).toHaveBeenCalledWith("hot_snapshots_latest");
   });
 });

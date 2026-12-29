@@ -5,10 +5,8 @@ const getSharedTurnMock = vi.fn<(id: string) => Promise<SharedTurn | null>>();
 vi.mock("@/lib/history/shares.server", () => ({
   getSharedTurn: (id: string) => getSharedTurnMock(id),
 }));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(async () => ({
-    auth: { getUser: vi.fn(async () => ({ data: { user: null } })) },
-  })),
+vi.mock("@/lib/firebase/admin", () => ({
+  getServerUser: vi.fn(async () => null),
 }));
 vi.mock("@/components/layout/chat-view", () => ({
   ChatView: () => null,

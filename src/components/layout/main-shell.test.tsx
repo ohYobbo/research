@@ -26,8 +26,8 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth: { signOut: vi.fn() } }),
+vi.mock("@/lib/firebase/client", () => ({
+  signOutAll: vi.fn(),
 }));
 // 数据层已改分页返回：{items, hasMore}
 const page = (items: unknown[]) => ({ items, hasMore: false });

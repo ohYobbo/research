@@ -3,7 +3,9 @@
 import { useId, useState } from "react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { registerWithEmail } from "@/lib/firebase/client";
+import { authErrorMessage } from "@/lib/auth/auth-error";
+import { GoogleSignInButton } from "./google-signin-button";
 
 const fieldVariants = {
   hidden: { opacity: 0, y: 12 },
@@ -24,7 +26,7 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void }) {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [success] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -53,26 +55,11 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void }) {
     setError(null);
     setPending(true);
     try {
-      const supabase = createClient();
-      const { data, error: authError } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-      });
-      if (authError) {
-        setError(authError.message);
-        return;
-      }
-      // 关闭邮箱验证时 signUp 直接返回 session（已登录）→ 直接进主页
-      if (data.session) {
-        router.replace("/");
-        router.refresh();
-        return;
-      }
-      // 开启邮箱验证时无 session，需先去邮箱点验证链接
-      setSuccess(true);
-    } catch {
-      setError("注册失败，请稍后重试");
-    } finally {
+      await registerWithEmail(email.trim(), password);
+      router.replace("/");
+      router.refresh();
+    } catch (err) {
+      setError(authErrorMessage(err));
       setPending(false);
     }
   }
@@ -228,6 +215,14 @@ export function RegisterForm({ onSuccess }: { onSuccess?: () => void }) {
       >
         {pending ? "注册中……" : "注册"}
       </motion.button>
+
+      <div className="my-1 flex items-center gap-3 text-xs text-placeholder">
+        <span className="h-px flex-1 bg-hairline" />
+        <span>或</span>
+        <span className="h-px flex-1 bg-hairline" />
+      </div>
+
+      <GoogleSignInButton disabled={pending} onError={setError} />
     </form>
   );
 }

@@ -35,14 +35,15 @@ vi.mock("@/lib/search/redfox-gzh", () => ({
   GZH_COVERAGE_NOTE: "summary 非全文",
 }));
 vi.mock("@/lib/hot/query", () => ({ queryHotTopics: mocks.hot }));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
-    auth: {
-      getUser: vi.fn().mockResolvedValue({
-        data: { user: { id: "test-user", email: "test@example.com" } },
-      }),
-    },
+vi.mock("@/lib/hot/snapshots", () => ({
+  createFirestoreHotReader: () => ({ rpc: vi.fn().mockResolvedValue({ data: [], error: null }) }),
+}));
+vi.mock("@/lib/firebase/admin", () => ({
+  getServerUser: vi.fn().mockResolvedValue({
+    id: "test-user",
+    email: "test@example.com",
   }),
+  getAdminDb: vi.fn(() => ({})),
 }));
 
 import { POST } from "./route";
@@ -93,11 +94,11 @@ describe("POST /api/chat", () => {
     // 默认 small-to-big 回填为恒等（原样返回命中块）；回填用例单独覆盖
     mocks.expandFulltext
       .mockReset()
-      .mockImplementation(async (_s, _u, chunks) => chunks);
+      .mockImplementation(async (_u, chunks) => chunks);
     // 默认父节回填同样恒等；节回填用例单独覆盖
     mocks.expandSections
       .mockReset()
-      .mockImplementation(async (_s, _u, chunks) => chunks);
+      .mockImplementation(async (_u, chunks) => chunks);
     // 默认无 Tavily/Embedding key → web_search、knowledge_search 均不注册；个别用例再覆盖
     vi.stubEnv("TAVILY_API_KEY", "");
     vi.stubEnv("EMBEDDING_API_KEY", "");

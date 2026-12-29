@@ -1,34 +1,29 @@
 import { describe, it, expect } from "vitest";
-import type { AuthError } from "@supabase/supabase-js";
-import { authErrorMessage } from "./auth-error";
-
-function err(code: string, message = ""): AuthError {
-  return { code, message, name: "AuthApiError", status: 400 } as unknown as AuthError;
-}
+import { authErrorMessage, isPopupFallbackError } from "./auth-error";
 
 describe("authErrorMessage", () => {
-  it("email_not_confirmed → 邮箱未验证提示", () => {
-    expect(authErrorMessage(err("email_not_confirmed"))).toContain("邮箱未验证");
+  it("invalid-credential / wrong-password / user-not-found → 邮箱或密码错误", () => {
+    expect(authErrorMessage({ code: "auth/invalid-credential" })).toBe("邮箱或密码错误");
+    expect(authErrorMessage({ code: "auth/wrong-password" })).toBe("邮箱或密码错误");
+    expect(authErrorMessage({ code: "auth/user-not-found" })).toBe("邮箱或密码错误");
   });
 
-  it("invalid_credentials → 邮箱或密码错误", () => {
-    expect(authErrorMessage(err("invalid_credentials"))).toBe("邮箱或密码错误");
+  it("email-already-in-use → 已注册提示", () => {
+    expect(authErrorMessage({ code: "auth/email-already-in-use" })).toContain("已被注册");
   });
 
-  it("无 code 时按 message 文案兜底匹配", () => {
-    expect(authErrorMessage(err("", "Email not confirmed"))).toContain(
-      "邮箱未验证",
-    );
-    expect(authErrorMessage(err("", "Invalid login credentials"))).toBe(
-      "邮箱或密码错误",
-    );
+  it("too-many-requests → 操作过于频繁", () => {
+    expect(authErrorMessage({ code: "auth/too-many-requests" })).toContain("频繁");
   });
 
-  it("限流 → 操作过于频繁", () => {
-    expect(authErrorMessage(err("over_request_rate_limit"))).toContain("频繁");
+  it("popup-blocked → 弹窗拦截提示且触发 fallback", () => {
+    const err = { code: "auth/popup-blocked" };
+    expect(authErrorMessage(err)).toContain("弹窗");
+    expect(isPopupFallbackError(err)).toBe(true);
   });
 
   it("未知错误 → 通用兜底", () => {
-    expect(authErrorMessage(err("weird_unknown"))).toBe("登录失败，请稍后重试");
+    expect(authErrorMessage({ code: "auth/unknown-weird" })).toBe("登录失败，请稍后重试");
+    expect(isPopupFallbackError({ code: "auth/unknown-weird" })).toBe(false);
   });
 });

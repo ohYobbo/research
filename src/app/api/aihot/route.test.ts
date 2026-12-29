@@ -5,8 +5,8 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
 }));
 vi.mock("@/lib/aihot/server", () => ({ fetchAiHot: mocks.fetchAiHot }));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({ auth: { getUser: mocks.getUser } }),
+vi.mock("@/lib/firebase/admin", () => ({
+  getServerUser: mocks.getUser,
 }));
 
 import { GET } from "./route";
@@ -20,13 +20,11 @@ function get(url = "http://localhost/api/aihot") {
 describe("GET /api/aihot", () => {
   beforeEach(() => {
     mocks.fetchAiHot.mockReset().mockResolvedValue(RESULT);
-    mocks.getUser
-      .mockReset()
-      .mockResolvedValue({ data: { user: { id: "u1" } } });
+    mocks.getUser.mockReset().mockResolvedValue({ id: "u1", email: "a@b.com" });
   });
 
   it("未登录返回 401，且不打上游（否则站点成了它的公开代理）", async () => {
-    mocks.getUser.mockResolvedValue({ data: { user: null } });
+    mocks.getUser.mockResolvedValue(null);
     const res = await GET(get());
     expect(res.status).toBe(401);
     expect(mocks.fetchAiHot).not.toHaveBeenCalled();

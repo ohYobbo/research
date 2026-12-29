@@ -1,78 +1,72 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const sstate: {
-  user: { id: string } | null;
-  row: { data: unknown; error: unknown };
-} = { user: null, row: { data: null, error: null } };
-
-function makeBuilder() {
-  const b: Record<string, (...a: unknown[]) => unknown> = {};
-  for (const m of ["select", "eq", "maybeSingle"]) {
-    b[m] = () => b;
-  }
-  (b as unknown as { then: (r: (v: unknown) => void) => void }).then = (
-    resolve,
-  ) => resolve(sstate.row);
-  return b;
-}
-const fromMock = vi.fn(() => makeBuilder());
-const getUserMock = vi.fn(async () => ({ data: { user: sstate.user } }));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(async () => ({
-    auth: { getUser: getUserMock },
-    from: fromMock,
+const getServerUserMock = vi.fn();
+const docGetMock = vi.fn();
+const dbMock = {
+  collection: vi.fn(() => ({
+    doc: vi.fn(() => ({
+      get: docGetMock,
+    })),
   })),
+};
+
+vi.mock("@/lib/firebase/admin", () => ({
+  getServerUser: () => getServerUserMock(),
+  getAdminDb: () => dbMock,
 }));
 
 import { getConversationForViewer } from "./conversations.server";
 
 beforeEach(() => {
-  sstate.user = null;
-  sstate.row = { data: null, error: null };
-  fromMock.mockClear();
+  getServerUserMock.mockReset();
+  docGetMock.mockReset();
+  dbMock.collection.mockClear();
 });
 
 describe("getConversationForViewer", () => {
-  it("查不到（RLS 拦截/不存在）返回 null", async () => {
-    sstate.row = { data: null, error: null };
+  it("未登录返回 null", async () => {
+    getServerUserMock.mockResolvedValue(null);
     expect(await getConversationForViewer("x")).toBeNull();
+    expect(docGetMock).not.toHaveBeenCalled();
   });
 
-  it("查询报错（DB 瞬时故障）→ 抛错，与「查不到→null」区分（不再误跳登录页）", async () => {
-    sstate.row = { data: null, error: { message: "db down" } };
+  it("查不到或非 owner 返回 null", async () => {
+    getServerUserMock.mockResolvedValue({ id: "u1", email: "a@b.com" });
+    docGetMock.mockResolvedValueOnce({ exists: false });
+    expect(await getConversationForViewer("x")).toBeNull();
+
+    docGetMock.mockResolvedValueOnce({
+      exists: true,
+      id: "c2",
+      data: () => ({ userId: "u2", title: "other", messages: [] }),
+    });
+    expect(await getConversationForViewer("c2")).toBeNull();
+  });
+
+  it("查询报错（DB 瞬时故障）→ 抛错", async () => {
+    getServerUserMock.mockResolvedValue({ id: "u1", email: "a@b.com" });
+    docGetMock.mockRejectedValue(new Error("db down"));
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(getConversationForViewer("c1")).rejects.toThrow(
-      /载入会话失败/,
-    );
+    await expect(getConversationForViewer("c1")).rejects.toThrow(/载入会话失败/);
     errSpy.mockRestore();
   });
 
-  it("owner：isOwner=true", async () => {
-    sstate.user = { id: "u1" };
-    sstate.row = {
-      data: {
-        id: "c1", title: "Q", messages: [], created_at: "c",
-        updated_at: "u", user_id: "u1",
-      },
-      error: null,
-    };
+  it("owner 命中返回完整会话与 isOwner=true", async () => {
+    getServerUserMock.mockResolvedValue({ id: "u1", email: "a@b.com" });
+    docGetMock.mockResolvedValue({
+      exists: true,
+      id: "c1",
+      data: () => ({
+        userId: "u1",
+        title: "Q",
+        messages: [{ role: "user", content: "hi" }],
+        createdAt: "c",
+        updatedAt: "u",
+      }),
+    });
     const v = await getConversationForViewer("c1");
     expect(v?.isOwner).toBe(true);
     expect(v?.conversation.id).toBe("c1");
-  });
-
-  it("会话 owner-only：读到即自己的，带完整 messages", async () => {
-    sstate.user = { id: "u1" };
-    sstate.row = {
-      data: {
-        id: "c1", title: "Q",
-        messages: [{ role: "user", content: "hi" }],
-        created_at: "c", updated_at: "u", user_id: "u1",
-      },
-      error: null,
-    };
-    const v = await getConversationForViewer("c1");
-    expect(v?.isOwner).toBe(true);
     expect(v?.conversation.messages).toHaveLength(1);
   });
 });

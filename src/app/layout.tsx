@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DM_Sans } from "next/font/google";
 import { ThemeProvider, ThemeScript } from "@/lib/theme/theme-provider";
 import { MotionProvider } from "@/components/providers/motion-provider";
-import { getServerSupabasePublicEnv } from "@/lib/supabase/env";
+import { getServerFirebasePublicEnv } from "@/lib/firebase/env";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +25,10 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const supabaseEnv = getServerSupabasePublicEnv();
+  const firebaseEnv = getServerFirebasePublicEnv();
   const runtimeEnvScript =
-    supabaseEnv.url && supabaseEnv.anonKey
-      ? `window.__SUPABASE_ENV__=${JSON.stringify(supabaseEnv).replace(/</g, "\\u003c")};`
+    firebaseEnv.apiKey && firebaseEnv.appId
+      ? `window.__FIREBASE_ENV__=${JSON.stringify(firebaseEnv).replace(/</g, "\\u003c")};`
       : null;
 
   return (

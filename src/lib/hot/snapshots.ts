@@ -1,10 +1,12 @@
+import type { Firestore } from "firebase-admin/firestore";
 import { fetchHotSpotSnapshots } from "@/lib/search/redfox-hotspot";
 import { fetchXiaohongshuRankSnapshot } from "@/lib/search/redfox-xhs-rank";
 import { asRecord, safeHttpUrl, text } from "@/lib/search/redfox-common";
-import { getServiceRoleClient } from "@/lib/supabase/admin";
+import { getAdminDb } from "@/lib/firebase/admin";
 
 import { daysBetween, isYmd, shanghaiDate, shiftYmd } from "./date";
 import {
+  HOT_PLATFORMS,
   isHotPlatform,
   type HotItem,
   type HotPlatform,
@@ -14,33 +16,84 @@ import {
 /**
  * 热榜快照的读写层：惰性抓取 + 落库去重 + stale-while-revalidate。
  *
- * ## 快照粒度是「每平台每天一条」，这不是妥协而是设计
- *
- * 唯一键是 `(platform, captured_date)` + 落库 `on conflict do nothing`，意味着**同一天
- * 同一平台只会有一份快照**。实时榜一天内的抖动因此不会被记录——对「选题」这个用途足够，
- * 且把上游配额钉死在每天一次量级。反过来说，判「要不要刷新」就**只能看数据日期**，
- * 不能看 `fetched_at`：`do nothing` 不会更新 `fetched_at`，用它判新鲜度会得到
- * 「永远过期 → 每个请求都去抓一次」的死循环（踩过，这段注释就是为了别再踩）。
- *
- * ## 三层防抓取风暴
- *
- * 1. **数据日期判新鲜**：今天的快照已在库 → 一次外部请求都不发；
- * 2. **进程内 in-flight 去重**：并发请求共用同一个抓取 promise（防惊群）；
- * 3. **进程内冷却**：即便判定过期，同一数据源每 `HOT_REFRESH_COOLDOWN_MINUTES`
- *    最多尝试一次。第 2 条只挡得住**并发**，挡不住串行连打——上游滞后天数漂动时
- *    「判定过期 → 抓回来还是旧日期 → 仍判过期」会形成每请求一抓，必须靠冷却兜住。
- *    失败也计入冷却，避免对着挂掉的上游猛敲。
- *
- * 冷却与 in-flight 都是**进程内**的：多副本部署时每副本各自一份，最坏是 N 倍请求量；
- * 数据一致性不受影响（唯一键 + do nothing 兜底）。
+ * 唯一键由确定性文档 ID `{platform}_{capturedDate}` + Firestore `create()`（已存在不覆盖）保障。
  */
 
-/** 最小化的 rpc 面，便于测试注入（与 lib/rag/retrieve 的做法一致） */
+/** 最小化的 rpc 面，便于测试注入 */
 export interface HotSnapshotReader {
   rpc(
     fn: string,
     args?: Record<string, unknown>,
   ): Promise<{ data: unknown; error: unknown }>;
+}
+
+/** 基于 Firestore Admin 的 HotSnapshotReader 实现（供 /api/hot、/api/hot/refresh 与 chat 工具共用） */
+export function createFirestoreHotReader(
+  db: Firestore = getAdminDb(),
+): HotSnapshotReader {
+  return {
+    rpc: async (fn, args) => {
+      try {
+        if (fn === "hot_snapshots_latest") {
+          const snaps = await Promise.all(
+            HOT_PLATFORMS.map((platform) =>
+              db
+                .collection("hot_snapshots")
+                .where("platform", "==", platform)
+                .orderBy("capturedDate", "desc")
+                .limit(1)
+                .get(),
+            ),
+          );
+          const rows = snaps.flatMap((snap) =>
+            snap.docs.map((doc) => {
+              const d = doc.data();
+              return {
+                platform: d.platform,
+                captured_date: d.capturedDate,
+                source: d.source,
+                items: d.items,
+                item_count: d.itemCount,
+                fetched_at: d.fetchedAt,
+              };
+            }),
+          );
+          return { data: rows, error: null };
+        }
+
+        if (fn === "hot_snapshot_titles") {
+          const rawDays = Number(args?.lookback_days ?? 7);
+          const days = Math.min(
+            Math.max(Number.isFinite(rawDays) ? Math.floor(rawDays) : 7, 1),
+            30,
+          );
+          const cutoff = shiftYmd(shanghaiDate(new Date()), -days);
+          const snap = await db
+            .collection("hot_snapshots")
+            .where("capturedDate", ">=", cutoff)
+            .orderBy("capturedDate", "desc")
+            .select("platform", "capturedDate", "titles")
+            .get();
+          const rows = snap.docs.map((doc) => {
+            const d = doc.data();
+            return {
+              platform: d.platform,
+              captured_date: d.capturedDate,
+              titles: Array.isArray(d.titles) ? d.titles : [],
+            };
+          });
+          return { data: rows, error: null };
+        }
+
+        return { data: null, error: { message: `未知的热榜查询：${fn}` } };
+      } catch (e) {
+        return {
+          data: null,
+          error: { message: e instanceof Error ? e.message : String(e) },
+        };
+      }
+    },
+  };
 }
 
 /** 数据源分组：一次刷新对应一组平台 */
@@ -52,11 +105,6 @@ function groupOf(platform: HotPlatform): HotSourceGroup {
   return platform === "xiaohongshu" ? "xhs" : "hotspot";
 }
 
-/**
- * 各源「最新可得的数据日期」相对今天的滞后天数。
- * 实时榜就是今天；小红书日榜实测 D-1（计划原写「约 2 天」，实测是 1 天，且会漂——
- * 所以这只是**判新鲜的基准**，真正取哪天由 `fetchXhsGroup` 往前找）。
- */
 const EXPECTED_LAG_DAYS: Record<HotSourceGroup, number> = {
   hotspot: 0,
   xhs: 1,
@@ -67,30 +115,22 @@ function envInt(name: string, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
-/** 小红书日榜往前找几天（上游滞后会漂，不写死 D-2） */
 function xhsLookbackDays(): number {
   return Math.min(envInt("HOT_XHS_LOOKBACK_DAYS", 4), 14);
 }
 
-/** 同一数据源两次抓取尝试之间的最小间隔 */
 function refreshCooldownMs(): number {
   return envInt("HOT_REFRESH_COOLDOWN_MINUTES", 30) * 60_000;
 }
 
-/**
- * 用户在等的路径上，抓取的**总**时间预算（不是单次请求的）。
- * 小红书要往前试多天，逐次 8s 累加能到 30s 以上——同步链路必须卡总预算。
- */
 function syncBudgetMs(): number {
   return envInt("HOT_SYNC_FETCH_BUDGET_MS", 10_000);
 }
 
-/** 后台补抓的总预算，可以给得宽松（没人在等） */
 function backgroundBudgetMs(): number {
   return envInt("HOT_BACKGROUND_FETCH_BUDGET_MS", 40_000);
 }
 
-/** 单次外部请求的上限，同时受总预算剩余量约束 */
 const PER_REQUEST_TIMEOUT_MS = 8_000;
 
 const inFlight = new Map<HotSourceGroup, Promise<HotSnapshot[]>>();
@@ -102,42 +142,54 @@ export function resetHotRefreshStateForTest(): void {
   lastAttemptAt.clear();
 }
 
+function isAlreadyExistsError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: unknown }).code;
+  if (code === 6 || code === "already-exists" || code === "ALREADY_EXISTS") {
+    return true;
+  }
+  const msg = (err as { message?: unknown }).message;
+  return typeof msg === "string" && /already exists/i.test(msg);
+}
+
 // ── 落库 ────────────────────────────────────────────────────────────────────
 
 /**
- * 写快照。**只有 service-role 能写**（见 lib/supabase/admin.ts 的攻击面说明）；
- * 未配置时静默跳过——热榜降级为「读已有快照」，不该因此报错给用户。
+ * 写快照：仅服务端通过 Firestore Admin 写入（firestore.rules 禁止客户端写 hot_snapshots）。
+ * 使用确定性 ID `{platform}_{capturedDate}` + `create()` 实现 `ON CONFLICT DO NOTHING`。
  */
 export async function persistHotSnapshots(
   snapshots: readonly HotSnapshot[],
+  db: Firestore = getAdminDb(),
 ): Promise<number> {
-  // 空 items 绝不落库：上游对「今天」的日榜会返回 0 条（静默空），
-  // 一旦写进去就被唯一键 + do nothing 焊死在那天。DB 侧另有 check 约束兜底。
-  const rows = snapshots
-    .filter((s) => s.items.length > 0)
-    .map((s) => ({
-      platform: s.platform,
-      captured_date: s.capturedDate,
-      source: s.source,
-      items: s.items,
-      item_count: s.items.length,
-      fetched_at: s.fetchedAt,
-    }));
-  if (rows.length === 0) return 0;
+  const valid = snapshots.filter((s) => s.items.length > 0);
+  if (valid.length === 0) return 0;
 
-  const admin = getServiceRoleClient();
-  if (!admin) return 0;
-
-  const { error } = await admin
-    .from("hot_snapshots")
-    .upsert(rows, {
-      onConflict: "platform,captured_date",
-      ignoreDuplicates: true, // = ON CONFLICT DO NOTHING：已有快照不被覆盖
-    });
-  if (error) {
-    throw new Error(`热榜快照落库失败：${error.message ?? "未知错误"}`);
+  const col = db.collection("hot_snapshots");
+  let written = 0;
+  for (const s of valid) {
+    const docId = `${s.platform}_${s.capturedDate}`;
+    try {
+      await col.doc(docId).create({
+        platform: s.platform,
+        capturedDate: s.capturedDate,
+        source: s.source,
+        items: s.items,
+        titles: s.items.map((i) => i.title),
+        itemCount: s.items.length,
+        fetchedAt: s.fetchedAt,
+      });
+      written++;
+    } catch (err) {
+      if (isAlreadyExistsError(err)) {
+        // ON CONFLICT DO NOTHING：同一天同一平台已有快照则保留不覆盖
+        continue;
+      }
+      const message = err instanceof Error ? err.message : "未知错误";
+      throw new Error(`热榜快照落库失败：${message}`);
+    }
   }
-  return rows.length;
+  return written;
 }
 
 // ── 读取 ────────────────────────────────────────────────────────────────────

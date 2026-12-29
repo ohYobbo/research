@@ -3,9 +3,10 @@
 import { useId, useState } from "react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { signInWithEmail } from "@/lib/firebase/client";
 import { authErrorMessage } from "@/lib/auth/auth-error";
 import { Spinner } from "@/components/ui/spinner";
+import { GoogleSignInButton } from "./google-signin-button";
 
 const fieldVariants = {
   hidden: { opacity: 0, y: 12 },
@@ -33,23 +34,12 @@ export function LoginForm() {
     setError(null);
     setPending(true);
     try {
-      const supabase = createClient();
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (authError) {
-        setError(authErrorMessage(authError));
-        setPending(false);
-        return;
-      }
+      await signInWithEmail(email.trim(), password);
       // 成功：保持"登录中"状态直到页面切换、本组件卸载。
-      // 不在此提前 setPending(false)，否则 loading 先消失、而导航（中间件校验 session +
-      // 渲染首页）尚未完成，会出现"什么都没发生再突然跳转"的卡顿错觉。
       router.replace("/");
       router.refresh();
-    } catch {
-      setError("登录失败，请稍后重试");
+    } catch (err) {
+      setError(authErrorMessage(err));
       setPending(false);
     }
   }
@@ -124,6 +114,14 @@ export function LoginForm() {
       >
         {pending ? <Spinner label="登录中" /> : "登录"}
       </motion.button>
+
+      <div className="my-1 flex items-center gap-3 text-xs text-placeholder">
+        <span className="h-px flex-1 bg-hairline" />
+        <span>或</span>
+        <span className="h-px flex-1 bg-hairline" />
+      </div>
+
+      <GoogleSignInButton disabled={pending} onError={setError} />
     </form>
   );
 }

@@ -2,7 +2,7 @@
  * 导出当前一轮研究回答为 PDF。POST { question, answer, sources? } → application/pdf 直接下载。
  * 后端渲染（@react-pdf/renderer），需 Node runtime；仅登录用户可用。
  */
-import { createClient } from "@/lib/supabase/server";
+import { getServerUser } from "@/lib/firebase/admin";
 import type { SourceRef } from "@/lib/ai/types";
 import { renderResearchPdf } from "@/lib/export/pdf/render";
 import { resolveReportTitle } from "@/lib/export/report-title";
@@ -47,10 +47,7 @@ function asSources(v: unknown): SourceRef[] | undefined {
 }
 
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) return json({ error: "未登录" }, 401);
 
   let body: ExportBody;

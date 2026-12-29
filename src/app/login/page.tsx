@@ -71,7 +71,9 @@ export default function LoginPage() {
                   {tab === "login" ? "欢迎回来" : "创建账号"}
                 </h1>
                 <p className="mt-1.5 text-sm text-steel">
-                  {tab === "login" ? "使用邮箱密码登录" : "注册后即可开始使用"}
+                  {tab === "login"
+                    ? "使用邮箱密码或 Google 账号登录"
+                    : "注册或直接用 Google 账号开始使用"}
                 </p>
               </div>
 

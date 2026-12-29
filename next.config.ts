@@ -18,11 +18,25 @@ const nextConfig: NextConfig = {
   // 强制服务端按 node 条件解析（保证拿到含 openSync 的 node 构建，而非无 openSync 的 browser 构建）。
   // @firecrawl/anydoc 是 napi 原生模块（文档抽取引擎，加载平台专属 .node 预编译产物），
   // 必须外部化：打包器无法内联 .node 二进制，standalone 由 outputFileTracing 拷带其运行时依赖。
-  serverExternalPackages: ["fontkit", "@firecrawl/anydoc"],
+  // firebase-admin / @google-cloud/* 含 gRPC/proto 与原生服务端凭证依赖，显式外部化。
+  serverExternalPackages: [
+    "fontkit",
+    "@firecrawl/anydoc",
+    "firebase-admin",
+    "@google-cloud/firestore",
+    "@google-cloud/storage",
+  ],
 
   // 运行时通过 fs 读取的资源文件（PDF 中文子集字体 + /api/chat 动态扫描的 skills/），
-  // standalone 打包的 outputFileTracing 只追踪 import 依赖，需显式纳入。
+  // 以及 Node 22 require(esm) 命中 lru-cache v11 "module-sync" 条件导出的 dist/esm 文件
+  // （standalone 的 @vercel/nft 仅追踪 CJS 入口，漏拷 dist/esm/node/index.min.js）。
   outputFileTracingIncludes: {
+    "/*": [
+      "./node_modules/lru-memoizer/node_modules/lru-cache/dist/**",
+      "./node_modules/jwks-rsa/node_modules/lru-cache/dist/**",
+      "./node_modules/@google-cloud/firestore-api/build/protos/**",
+      "./node_modules/google-gax/build/protos/**",
+    ],
     "/api/export/pdf": ["./src/lib/export/assets/fonts/**"],
     "/api/chat": ["./skills/**"],
   },

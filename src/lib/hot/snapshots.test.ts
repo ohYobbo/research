@@ -120,17 +120,38 @@ describe("isSnapshotCurrent", () => {
 });
 
 describe("persistHotSnapshots", () => {
-  afterEach(() => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  it("空 items 的快照绝不落库——不调 Firestore", async () => {
+    const createMock = vi.fn();
+    const fakeDb = {
+      collection: () => ({ doc: () => ({ create: createMock }) }),
+    } as never;
+    await expect(
+      persistHotSnapshots([snapshot({ items: [] })], fakeDb),
+    ).resolves.toBe(0);
+    expect(createMock).not.toHaveBeenCalled();
   });
 
-  it("未配置 service-role 时静默跳过（热榜降级为只读，不报错）", async () => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    await expect(persistHotSnapshots([snapshot()])).resolves.toBe(0);
-  });
+  it("写快照使用确定性 ID platform_capturedDate + create()，ALREADY_EXISTS 视为幂等跳过", async () => {
+    const docIds: string[] = [];
+    const createMock = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(Object.assign(new Error("ALREADY_EXISTS"), { code: 6 }));
+    const fakeDb = {
+      collection: () => ({
+        doc: (id: string) => {
+          docIds.push(id);
+          return { create: createMock };
+        },
+      }),
+    } as never;
 
-  it("空 items 的快照绝不落库——会被唯一键焊死在那天", async () => {
-    await expect(persistHotSnapshots([snapshot({ items: [] })])).resolves.toBe(0);
+    const written = await persistHotSnapshots(
+      [snapshot({ platform: "weibo" }), snapshot({ platform: "zhihu" })],
+      fakeDb,
+    );
+    expect(docIds).toEqual([`weibo_${TODAY}`, `zhihu_${TODAY}`]);
+    expect(written).toBe(1);
   });
 });
 

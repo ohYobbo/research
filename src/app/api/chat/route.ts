@@ -36,7 +36,8 @@ import {
   expandSmallDocsToFulltext,
   expandChunksToSections,
 } from "@/lib/documents/fulltext";
-import { createClient } from "@/lib/supabase/server";
+import { getAdminDb, getServerUser } from "@/lib/firebase/admin";
+import { createFirestoreHotReader } from "@/lib/hot/snapshots";
 import { getChatRateLimiter } from "@/lib/limits/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -426,8 +427,7 @@ function formatChunksForModel(
 }
 
 export async function POST(req: Request) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) {
     return new Response(JSON.stringify({ error: "未登录" }), {
       status: 401,
@@ -515,7 +515,7 @@ export async function POST(req: Request) {
   // 不依赖 ragEnabled——这正是无嵌入环境下附件仍能被模型看到的路径。查询/下载失败降级为空。
   const { docs: fulltextDocs, omittedTitles: fulltextOmitted } =
     attachedDocIds.length > 0
-      ? await loadFulltextAttachments(supabase, user.id, attachedDocIds)
+      ? await loadFulltextAttachments(getAdminDb(), user.id, attachedDocIds)
       : { docs: [], omittedTitles: [] as string[] };
   const hasFulltext = fulltextDocs.length > 0;
 
@@ -608,13 +608,6 @@ export async function POST(req: Request) {
       const urlToIndex = new Map<string, number>();
       // 文档检索片段按 chunk id 去重，与 web 共用 sourceRegistry（[n] 跨两类连续）
       const chunkIdToIndex = new Map<string, number>();
-      // 把 supabase.rpc 适配成返回 Promise<{data,error}>（real client 的 rpc 返回 builder）
-      const ragRpc = {
-        rpc: async (fn: string, args: Record<string, unknown>) => {
-          const { data, error } = await supabase.rpc(fn, args);
-          return { data, error };
-        },
-      };
 
       // 全文投喂的文档来源先行下发，前端即可渲染来源卡（正文 [n] 与之对应）
       if (fulltextSources.length > 0) {
@@ -861,7 +854,7 @@ export async function POST(req: Request) {
               knowledgeSearchCount++;
               try {
                 const chunks = await retrieveChunks({
-                  supabase: ragRpc,
+                  db: getAdminDb(),
                   userId: user.id,
                   query,
                   docIds: attachedDocIds,
@@ -871,9 +864,8 @@ export async function POST(req: Request) {
                 // 两级回填共享一份 md 缓存：小文档整篇 + 大文档父节，一个文档只下载一次
                 const mdCache = new Map<string, string>();
                 const expanded = await expandChunksToSections(
-                  supabase,
                   user.id,
-                  await expandSmallDocsToFulltext(supabase, user.id, chunks, {
+                  await expandSmallDocsToFulltext(user.id, chunks, {
                     mdCache,
                   }),
                   { mdCache },
@@ -946,9 +938,8 @@ export async function POST(req: Request) {
                 const result = await dataTool.execute(input, {
                   signal: req.signal,
                   budget: untrustedBudget,
-                  // 读库能力（热榜快照要用）：复用 anon+RLS 客户端的 rpc 适配器，
-                  // 读路径继续受 RLS 约束，不给工具 service-role。
-                  db: ragRpc,
+                  // 读库能力（热榜快照）：走 Firestore 只读适配器
+                  db: createFirestoreHotReader(),
                   // 后台补抓优先交给 after()（流结束后请求上下文即回收，裸浮空
                   // promise 有可能被连带掐掉）。拿不到请求作用域时（测试、非请求上下文）
                   // 退回浮空 promise：本流是长连接，通常也能跑完；任务内部已吞掉一切
