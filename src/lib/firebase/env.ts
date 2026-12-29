@@ -25,40 +25,52 @@ declare global {
 export const DEFAULT_GCP_PROJECT_ID = "ai-research-519108";
 export const DEFAULT_FIRESTORE_DATABASE_ID = "research-db";
 
+/**
+ * 服务端通过动态索引读取 process.env，避免 Next.js / Turbopack 在构建期将
+ * 静态写法 `process.env.NEXT_PUBLIC_*` 内联折叠为 "" / undefined（Cloud Run
+ * 纯运行时环境变量注入场景必需）。
+ */
+function readServerRuntimeEnv(name: string): string {
+  const env: Record<string, string | undefined> = process.env;
+  return env[name]?.trim() ?? "";
+}
+
 export function getGcpProjectId(): string {
   return (
-    process.env.GCP_PROJECT_ID?.trim() ||
-    process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() ||
+    readServerRuntimeEnv("GCP_PROJECT_ID") ||
+    readServerRuntimeEnv("GOOGLE_CLOUD_PROJECT") ||
+    readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID") ||
     DEFAULT_GCP_PROJECT_ID
   );
 }
 
 export function getFirestoreDatabaseId(): string {
   return (
-    process.env.FIRESTORE_DATABASE_ID?.trim() ||
-    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID?.trim() ||
+    readServerRuntimeEnv("FIRESTORE_DATABASE_ID") ||
+    readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_DATABASE_ID") ||
     DEFAULT_FIRESTORE_DATABASE_ID
   );
 }
 
 export function getGcsBucketName(): string {
   return (
-    process.env.GCS_DOCUMENTS_BUCKET?.trim() ||
+    readServerRuntimeEnv("GCS_DOCUMENTS_BUCKET") ||
     `${getGcpProjectId()}-documents`
   );
 }
 
 export function getServerFirebasePublicEnv(): Partial<FirebasePublicConfig> {
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || getGcpProjectId();
-  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() || "";
+  const projectId =
+    readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID") || getGcpProjectId();
+  const apiKey = readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_API_KEY");
   const authDomain =
-    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() ||
+    readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN") ||
     (projectId ? `${projectId}.firebaseapp.com` : "");
-  const appId = process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim() || "";
-  const storageBucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim() || undefined;
+  const appId = readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_APP_ID");
+  const storageBucket =
+    readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET") || undefined;
   const messagingSenderId =
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() || undefined;
+    readServerRuntimeEnv("NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID") || undefined;
   const firestoreDatabaseId = getFirestoreDatabaseId();
 
   return {
@@ -74,31 +86,37 @@ export function getServerFirebasePublicEnv(): Partial<FirebasePublicConfig> {
 
 export function getBrowserFirebasePublicConfig(): FirebasePublicConfig {
   const injected = typeof window !== "undefined" ? window.__FIREBASE_ENV__ : undefined;
-  const apiKey = injected?.apiKey || process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "";
+  const apiKey =
+    injected?.apiKey?.trim() || process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() || "";
   const projectId =
-    injected?.projectId ||
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+    injected?.projectId?.trim() ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() ||
     DEFAULT_GCP_PROJECT_ID;
   const authDomain =
-    injected?.authDomain ||
-    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
+    injected?.authDomain?.trim() ||
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() ||
     `${projectId}.firebaseapp.com`;
-  const appId = injected?.appId || process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "";
+  const appId =
+    injected?.appId?.trim() || process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim() || "";
   const storageBucket =
-    injected?.storageBucket || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || undefined;
+    injected?.storageBucket?.trim() ||
+    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim() ||
+    undefined;
   const messagingSenderId =
-    injected?.messagingSenderId ||
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ||
+    injected?.messagingSenderId?.trim() ||
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() ||
     undefined;
   const firestoreDatabaseId =
-    injected?.firestoreDatabaseId ||
-    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID ||
+    injected?.firestoreDatabaseId?.trim() ||
+    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID?.trim() ||
     DEFAULT_FIRESTORE_DATABASE_ID;
 
   if (!apiKey || !appId) {
-    throw new Error(
+    const err = new Error(
       "缺少 Firebase 前端配置（NEXT_PUBLIC_FIREBASE_API_KEY / NEXT_PUBLIC_FIREBASE_APP_ID）",
-    );
+    ) as Error & { code?: string };
+    err.code = "auth/missing-client-config";
+    throw err;
   }
 
   return {

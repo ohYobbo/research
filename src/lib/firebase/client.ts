@@ -37,7 +37,11 @@ export async function createServerSession(idToken: string): Promise<void> {
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error || "建立登录会话失败，请稍后重试");
+    const err = new Error(body?.error || "建立登录会话失败，请稍后重试") as Error & {
+      code?: string;
+    };
+    err.code = "auth/session-failed";
+    throw err;
   }
 }
 

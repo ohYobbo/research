@@ -51,6 +51,12 @@ export function authErrorMessage(error: unknown): string {
   if (code === "auth/network-request-failed") {
     return "网络连接失败，请检查网络后重试";
   }
+  if (code === "auth/missing-client-config" || code === "auth/invalid-api-key") {
+    return "登录服务配置异常，请联系管理员";
+  }
+  if (code === "auth/session-failed" && message) {
+    return message;
+  }
   return "登录失败，请稍后重试";
 }
 

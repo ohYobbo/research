@@ -30,6 +30,7 @@ export function GoogleSignInButton({
       router.replace("/");
       router.refresh();
     } catch (err) {
+      console.error("[auth] Google 登录失败:", err);
       onError?.(authErrorMessage(err));
       if (isPopupFallbackError(err) || (typeof window !== "undefined" && window.self !== window.top)) {
         setShowOpenInBrowser(true);

@@ -22,6 +22,13 @@ describe("authErrorMessage", () => {
     expect(isPopupFallbackError(err)).toBe(true);
   });
 
+  it("配置缺失或服务端会话创建失败 → 返回明确提示", () => {
+    expect(authErrorMessage({ code: "auth/missing-client-config" })).toContain("配置异常");
+    expect(
+      authErrorMessage({ code: "auth/session-failed", message: "登录凭证无效或已过期，请重试" }),
+    ).toBe("登录凭证无效或已过期，请重试");
+  });
+
   it("未知错误 → 通用兜底", () => {
     expect(authErrorMessage({ code: "auth/unknown-weird" })).toBe("登录失败，请稍后重试");
     expect(isPopupFallbackError({ code: "auth/unknown-weird" })).toBe(false);
